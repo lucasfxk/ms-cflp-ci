@@ -15,35 +15,151 @@
 const char arq[] = "../Instancias/wlp01.txt";
 
 int main(){
-    srand(time(NULL));
+    //srand(time(NULL));
     ler_dados();
+    criar_mat_pref();
     //testar_dados("");
 
     Solucao s,temp;
     int tamanho = num_cli * 25 / 100;
+
     construtivaGulosa(s);
-    printf("FO: %i\n",s.fo);
-    //imprimirSolucao(s);
+    imprimirSolucao(s);
 
-    while(true){
-        memcpy(&temp, &s, sizeof(Solucao));
-        while(true){
-            gerarVizinhoMineReduced(temp, tamanho);
+    grasp(s);
+    imprimirSolucao(s);
 
-            if(temp.fo < s.fo){
-                printf("FO: %i\n", temp.fo);
-                memcpy(&s, &temp, sizeof(Solucao));
-                break;
-            }
-        }
-    }    
-    
-    printf("FO: %i\n", s.fo);
-    //imprimirSolucao(s);
     return 0;
 }
 
-void gerarVizinhoMineReduced(Solucao& s, int& tamanho){ 
+void grasp(Solucao &s){
+    int tamanho = num_cli * num_fac * 10;
+    Solucao melhor, temp;
+
+    memcpy(&melhor, &s, sizeof(Solucao));
+
+    for(int x=0; x < tamanho; x++){
+        construtivaAleatoriaGulosa(temp);
+        buscaLocalChangeSuppliersPM(temp);
+
+        if(temp.fo < melhor.fo){
+            memcpy(&melhor, &temp, sizeof(Solucao));
+            printf("%i\n", melhor.fo);
+        }
+    }
+}
+
+void buscaLocalChangeSuppliersPM(Solucao& s){
+    int tamanho = num_cli * num_fac * 10;
+    //int tamanhoRed = num_cli / 20;
+    Solucao melhor,temp;
+
+    memcpy(&melhor, &s, sizeof(Solucao));
+
+    INICIO:
+
+    for(int x=0; x < tamanho; x++){
+        memcpy(&temp, &melhor, sizeof(Solucao));
+
+        gerarVizinhoChangeSupplier(temp);
+        //gerarVizinhoMineReduced(temp, tamanhoRed);
+
+        if(temp.fo < melhor.fo){
+            memcpy(&melhor, &temp, sizeof(Solucao));
+            goto INICIO;
+        }
+    }
+
+    memcpy(&s, &melhor, sizeof(Solucao));
+}
+
+void gerarVizinhoChangeSupplier(Solucao& s){
+    int pos;
+    int cliente, facNova, facAntiga;
+    int qFacNova, qFac1, qTotal;
+    bool achou, compativel;
+
+    achou = false;
+    while(!achou){
+
+        //Sorteamento dos valores
+        cliente = rand() % num_cli;
+        pos = (s.matriz[cliente][1] == -1) ? (rand() % 2) : 1 ; // Se houver 2 facilidades, sempre escolher a segunda
+        facNova = mat_fac_pref[cliente][rand() % vet_aux_fac_pref[cliente]];
+        facAntiga = s.matriz[cliente][pos];
+
+        // Verificação de Viabilidade
+        if(facNova == s.matriz[cliente][0] || facNova == s.matriz[cliente][1]
+        || vet_capacidade[facNova] - s.vetorConsumoFac[facNova] <= 0 // Precisa ter alguma capacidade residual: Res(facNova)> 0 
+        ) continue;
+
+        eCompativel(s, cliente, facNova, compativel);
+        if(!compativel) continue;
+
+        
+        // Caso o cliente tenha 2 faciliades e posição é 2º
+        if(pos == 1 && s.matriz[cliente][1] != -1){
+            int fac1 = s.matriz[cliente][0];
+
+            if((vet_capacidade[fac1] - s.vetorConsumoFac[fac1])
+            + (vet_capacidade[facNova] - s.vetorConsumoFac[facNova]) // (capacidade de Fac1 + facNova) < (demanda de cliente)
+            < s.matriz[cliente][3]) continue;
+
+            qTotal = s.matriz[cliente][3];
+            if(mat_custo[cliente][facNova] <= mat_custo[cliente][fac1]){ // Se custo de facNova for melhor
+                qFacNova = MIN(vet_capacidade[facNova] - s.vetorConsumoFac[facNova], qTotal);
+                qFac1 = qTotal - qFacNova; 
+            }else{
+                qFac1 = MIN(vet_capacidade[fac1] - s.vetorConsumoFac[fac1], qTotal);
+                qFacNova = qTotal - qFac1;
+            }
+            
+            removerAbastecimento(s, cliente, pos);
+            s.matriz[cliente][2] += qFac1;
+            s.vetorConsumoFac[fac1] += qFac1;
+            s.fo += qFac1 * mat_custo[cliente][fac1];
+
+            if(qFacNova > 0) inserirAbastecimento(s, cliente, facNova, qFacNova); // Não insere se sobrar nada para facNova
+
+            achou = true;
+
+
+        // Caso o cliente tenha 1 faciliades e posição é 1º
+        } else if(pos == 0 && s.matriz[cliente][1] == -1){
+
+            // Verifica Residual(facNova) >= q1
+            if(vet_capacidade[facNova] - s.vetorConsumoFac[facNova] < s.matriz[cliente][2]) continue;
+
+            qTotal = s.matriz[cliente][2];
+            removerAbastecimento(s, cliente, pos);
+            inserirAbastecimento(s, cliente, facNova, qTotal);
+
+            achou = true;
+
+
+        // Caso o cliente tenha 1 faciliades e posição é 2º
+        } else {
+
+            // Caso o custo da facNova seja maior que fac1
+            if(mat_custo[cliente][facNova] > mat_custo[cliente][s.matriz[cliente][0]]) continue;
+
+            qTotal = s.matriz[cliente][2];
+            qFacNova = MIN(vet_capacidade[facNova] - s.vetorConsumoFac[facNova], s.matriz[cliente][2] - 1); //min( R(w) , d - 1 )
+            qFac1 = qTotal - qFacNova;
+            
+            if(qFacNova <= 0) continue;
+
+            s.fo -= qFacNova * mat_custo[cliente][s.matriz[cliente][0]];
+            s.matriz[cliente][2] = qFac1;
+            s.vetorConsumoFac[s.matriz[cliente][0]] -= qFacNova;
+            inserirAbastecimento(s, cliente, facNova, qFacNova);
+        
+            achou = true;
+        }
+    }
+}
+
+void gerarVizinhoMineReduced(Solucao& s, int& tamanho){ //Avaliar o uso do nome "MineReduced"
     Solucao temp;
     memcpy(&temp, &s, sizeof(Solucao));
 
@@ -187,11 +303,11 @@ void gerarVizinhoMineReduced(Solucao& s, int& tamanho){
     }
 
     // Facilidades Fechadas (remoção do custo de abertura)
-    for(int x=0; x < auxVetorFac; x++){
+    /*for(int x=0; x < auxVetorFac; x++){
         if(temp.vetorConsumoFac[vetorFac[x]] == 0){
             temp.fo -= vet_custo_fixo[vetorFac[x]];
         }
-    }
+    }*/
 
     memcpy(&s, &temp, sizeof(Solucao));
 }
@@ -319,12 +435,13 @@ void construtivaGulosa(Solucao& s){
 
         for(int cli=0; cli < num_cli; cli++){
 
-            if(vet_demanda[cli] - (s.matriz[cli][2] + s.matriz[cli][3]) <= 0) continue; 
+            if(vet_demanda[cli] <= (s.matriz[cli][2] + s.matriz[cli][3])) continue; 
 
             
             for(int fac=0; fac < num_fac; fac++){
-                
-                if((s.matriz[cli][0] != -1 && vet_demanda[cli] - s.matriz[cli][2] > vet_capacidade[fac] - s.vetorConsumoFac[fac])
+
+                if(vet_capacidade[fac] - s.vetorConsumoFac[fac] <= 0
+                || (s.matriz[cli][0] != -1 && vet_demanda[cli] - s.matriz[cli][2] > vet_capacidade[fac] - s.vetorConsumoFac[fac])
                 || s.matriz[cli][0] == fac) continue;
 
                 eCompativel(s, cli, fac, compativel);
@@ -361,7 +478,7 @@ void construtivaGulosa(Solucao& s){
 
     if(!achou){
         for(int cli=0; cli<num_cli; cli++){
-            if(vet_demanda[cli] < s.matriz[cli][2] + s.matriz[cli][3]) continue;
+            if(vet_demanda[cli] <= s.matriz[cli][2] + s.matriz[cli][3]) continue;
             int facAleatoria;
 
             do{
@@ -514,13 +631,13 @@ void criar_mat_pref(){
 
     for(int x=0; x<num_cli; x++){ //Copia valores de distância de cada facilidade
         for(int y=0; y<num_fac; y++){
-            vet_temp[y] = mat_custo[x][y];
-            vet_index[y] = y;
+                vet_temp[y] = mat_custo[x][y];
+                vet_index[y] = y;
         }
         quicksortCentro(vet_temp,vet_index,0,num_fac-1);
 
         for(int y=0; y<num_fac; y++){
-            if(y <= num_pref || vet_temp[y] <= vet_temp[0] + lambda){
+            if((y <= num_pref || vet_temp[y] <= vet_temp[0] + lambda)){
                 //Adiciona facilidade na lista de preferência (p/ cada cliente)
                 mat_fac_pref[x][vet_aux_fac_pref[x]] = vet_index[y];
                 vet_aux_fac_pref[x]++;
@@ -661,8 +778,31 @@ void montarMatrizSolucao(Solucao& s){
     }
 }
 
+void removerAbastecimento(Solucao& s, int& cliente, int& pos){
+    int facAntiga = s.matriz[cliente][pos];
+    int qAntigo = s.matriz[cliente][pos + 2];
+    int aux;
+
+    s.matriz[cliente][pos] = -1;
+    s.matriz[cliente][pos + 2] = 0;
+
+    s.vetorConsumoFac[facAntiga] -= qAntigo;
+    s.fo -= mat_custo[cliente][facAntiga] * qAntigo;
+    if(s.vetorConsumoFac[facAntiga] == 0) s.fo -= vet_custo_fixo[facAntiga];
+
+    if(s.matriz[cliente][0] == -1 && s.matriz[cliente][1] != -1){
+        aux = s.matriz[cliente][1];
+        s.matriz[cliente][1] = s.matriz[cliente][0];
+        s.matriz[cliente][0] = aux;
+
+        aux = s.matriz[cliente][3];
+        s.matriz[cliente][3] = s.matriz[cliente][2];
+        s.matriz[cliente][2] = aux;
+    }
+}
+
 void inserirAbastecimento(Solucao& s, int& cliente, int& facilidade, int& q){
-    if(s.vetorConsumoFac[facilidade] == 0){
+    if(s.vetorConsumoFac[facilidade] == 0 && q > 0){
         s.fo += vet_custo_fixo[facilidade];
     }
 

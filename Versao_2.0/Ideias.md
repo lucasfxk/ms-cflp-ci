@@ -13,3 +13,5 @@
 - Considera o valor de abertura das facilidades zeradas da fase de desconexão?
 - Considero uma aleatoriedade na fase de Reconexão? (ao selecionar a melhor facilidade com probabilidade).
 
+### gerarVizinhoChangeSupplier():
+- 

@@ -47,6 +47,8 @@ void imprimirSolucao(Solucao& s);
 
 // ----- FUNÇÕES BÁSICAS -----
 void calcular_fo(Solucao &s);
+void removerAbastecimento(Solucao& s, int& cliente, int& pos);
+void inserirAbastecimento(Solucao& s, int& cliente, int& facilidade, int& q);
 //----------------------------
 
 // ----- FUNÇÕES CONSTRUTIVAS -----
@@ -58,13 +60,21 @@ void calcularCusto(int& cliente, int& facilidade, int& quantidade, int& custo);
 void criarVetorDeIndex(int vetor[],int& tamanho);
 void eCompativel(Solucao& s, int& cliente, int& facilidade, bool& compativel);
 void montarMatrizSolucao(Solucao& s);
-void inserirAbastecimento(Solucao& s, int& cliente, int& facilidade, int& q);
 void construtivaGulosa(Solucao& s);
 //---------------------------------
 
 // ----- FUNÇÕES DE GERAR VIZINHO -----
 void gerarVizinhoMineReduced(Solucao& s, int& tamanho);
+void gerarVizinhoChangeSupplier(Solucao& s);
 //-------------------------------------
+
+// ----- FUNÇÕES DE BUSCA LOCAL -----
+void buscaLocalChangeSuppliersPM(Solucao& s);
+//-----------------------------------
+
+// ----- HEURÍSTICAS -----
+void grasp(Solucao& s);
+//------------------------
 
 
 #endif // HEADER_H_INCLUDED
