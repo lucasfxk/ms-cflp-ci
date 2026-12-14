@@ -26,14 +26,15 @@ int main(){
     construtivaGulosa(s);
     imprimirSolucao(s);
 
-    grasp(s);
+    //grasp(s);
+    buscaLocalChangeSuppliersPM(s);
     imprimirSolucao(s);
 
     return 0;
 }
 
 void grasp(Solucao &s){
-    int tamanho = num_cli * num_fac * 10;
+    int tamanho = num_cli;
     Solucao melhor, temp;
 
     memcpy(&melhor, &s, sizeof(Solucao));
@@ -47,11 +48,13 @@ void grasp(Solucao &s){
             printf("%i\n", melhor.fo);
         }
     }
+
+    memcpy(&s, &melhor, sizeof(Solucao));
 }
 
 void buscaLocalChangeSuppliersPM(Solucao& s){
     int tamanho = num_cli * num_fac * 10;
-    //int tamanhoRed = num_cli / 20;
+    int tamanhoRed = num_cli / 20;
     Solucao melhor,temp;
 
     memcpy(&melhor, &s, sizeof(Solucao));
@@ -62,7 +65,8 @@ void buscaLocalChangeSuppliersPM(Solucao& s){
         memcpy(&temp, &melhor, sizeof(Solucao));
 
         gerarVizinhoChangeSupplier(temp);
-        //gerarVizinhoMineReduced(temp, tamanhoRed);
+        gerarVizinhoSwapSuppliers(temp);
+        gerarVizinhoMineReduced(temp, tamanhoRed);
 
         if(temp.fo < melhor.fo){
             memcpy(&melhor, &temp, sizeof(Solucao));
@@ -72,6 +76,117 @@ void buscaLocalChangeSuppliersPM(Solucao& s){
 
     memcpy(&s, &melhor, sizeof(Solucao));
 }
+
+void gerarVizinhoSwapSuppliers(Solucao& s){
+    int cliente1, cliente2;
+    int fac1, fac2;
+    int pos1, pos2;
+    int q1, q2;
+    int numIncompativel1 = 0, numIncompativel2 = 0;
+    int aux;
+
+    int achou = false;
+    while(!achou){
+
+        // Define o cliente1, pos1, fac1 e q1
+        cliente1 = rand() % num_cli;
+        if(s.matriz[cliente1][1] == -1){
+            pos1 = 0;
+        } else {
+            pos1 = ((rand() % 100) / 100.0 <= b_SS) ? 1 : (rand() % 2);
+        }
+        fac1 = s.matriz[cliente1][pos1];
+        q1 = s.matriz[cliente1][pos1 + 2];
+    
+        // Define o cliente2, pos2, fac2 e q2
+        do{
+            cliente2 = mat_cli_pref[fac1][rand() % vet_aux_cli_pref[fac1]];
+        }while(cliente2 == cliente1);
+        if(s.matriz[cliente2][1] == -1){
+            pos2 = 0;
+        } else {
+            pos2 = ((rand() % 100) / 100.0 <= b_SS) ? 1 : (rand() % 2);
+        }
+        fac2 = s.matriz[cliente2][pos2];
+        q2 = s.matriz[cliente2][pos2 + 2];
+
+        // Verificação de viabilidade
+        if(fac1 == fac2
+        || vet_capacidade[fac1] - s.vetorConsumoFac[fac1] < q2 - q1
+        || vet_capacidade[fac2] - s.vetorConsumoFac[fac2] < q1 - q2
+        ) continue;
+        
+        numIncompativel1 = 0;
+        for(int i=0; i < vet_aux_incompat[cliente1]; i++){
+            int cliIncompativel = mat_incompat[cliente1][i];
+
+            if(s.matriz[cliIncompativel][0] == fac2 || s.matriz[cliIncompativel][1] == fac2){
+                numIncompativel1++;
+            }
+        }
+        numIncompativel2 = 0;
+        for(int j=0; j < vet_aux_incompat[cliente2]; j++){
+            int cliIncompativel = mat_incompat[cliente2][j];
+
+            if(s.matriz[cliIncompativel][0] == fac1 || s.matriz[cliIncompativel][1] == fac1){
+                numIncompativel2++;
+            }
+        }
+
+        if(!(numIncompativel1 == 1 && numIncompativel2 == 1 && mat_bin_incompat[cliente1][cliente2])
+        && !(numIncompativel1 == 0 && numIncompativel2 == 0)) continue;
+
+
+        // Aplicação do movimento
+        s.matriz[cliente1][pos1] = fac2;
+        s.matriz[cliente2][pos2] = fac1;
+
+        s.vetorConsumoFac[fac1] += q2 - q1;
+        s.vetorConsumoFac[fac2] += q1 - q2;
+
+        s.fo += q1 * (mat_custo[cliente1][fac2] - mat_custo[cliente1][fac1]) + q2 * (mat_custo[cliente2][fac1] - mat_custo[cliente2][fac2]);
+
+        // Tratamento para facilidades iguals (mesclar)
+        if(s.matriz[cliente1][0] == s.matriz[cliente1][1]){
+            s.matriz[cliente1][2] += s.matriz[cliente1][3];
+            s.matriz[cliente1][3] = 0;
+            s.matriz[cliente1][1] = -1;
+        }
+        if(s.matriz[cliente2][0] == s.matriz[cliente2][1]){
+            s.matriz[cliente2][2] += s.matriz[cliente2][3];
+            s.matriz[cliente2][3] = 0;
+            s.matriz[cliente2][1] = -1;
+        }
+
+        // Reordenação das facilidades em cliente
+        if(s.matriz[cliente1][1] != -1
+        && mat_custo[cliente1][s.matriz[cliente1][0]] > mat_custo[cliente1][s.matriz[cliente1][1]]
+        ){
+            aux = s.matriz[cliente1][0];
+            s.matriz[cliente1][0] = s.matriz[cliente1][1];
+            s.matriz[cliente1][1] = aux;
+
+            aux = s.matriz[cliente1][2];
+            s.matriz[cliente1][2] = s.matriz[cliente1][3];
+            s.matriz[cliente1][3] = aux;
+        }
+
+        if(s.matriz[cliente2][1] != -1
+        && mat_custo[cliente2][s.matriz[cliente2][0]] > mat_custo[cliente2][s.matriz[cliente2][1]]
+        ){
+            aux = s.matriz[cliente2][0];
+            s.matriz[cliente2][0] = s.matriz[cliente2][1];
+            s.matriz[cliente2][1] = aux;
+
+            aux = s.matriz[cliente2][2];
+            s.matriz[cliente2][2] = s.matriz[cliente2][3];
+            s.matriz[cliente2][3] = aux;
+        }
+
+        achou = true;
+    }
+}
+
 
 void gerarVizinhoChangeSupplier(Solucao& s){
     int pos;

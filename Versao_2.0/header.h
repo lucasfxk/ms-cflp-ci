@@ -66,6 +66,9 @@ void construtivaGulosa(Solucao& s);
 // ----- FUNÇÕES DE GERAR VIZINHO -----
 void gerarVizinhoMineReduced(Solucao& s, int& tamanho);
 void gerarVizinhoChangeSupplier(Solucao& s);
+
+const double b_SS = 0.45;
+void gerarVizinhoSwapSuppliers(Solucao& s);
 //-------------------------------------
 
 // ----- FUNÇÕES DE BUSCA LOCAL -----
