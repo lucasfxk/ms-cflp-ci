@@ -35,11 +35,12 @@ int mat_fac_viz[MAX_FAC][MAX_FAC]; //Matriz de facilidades vizinhas [Facilidade 
 
 // ----- FUNÇÕES DE UTILIDADE -----
 const int lambda = /*8*/100 ;
-const int beta = 1 ;
+void criar_mat_pref();
+
+//const int beta = 1 ;
 
 void testar_dados(char* arq);
 void ler_dados();
-void criar_mat_pref();
 void criar_mat_viz();
 void quicksortCentro(int* vetor,int* vetor2,int inicio, int fim);
 void imprimirSolucao(Solucao& s);
@@ -54,13 +55,13 @@ void inserirAbastecimento(Solucao& s, int& cliente, int& facilidade, int& q);
 // ----- FUNÇÕES CONSTRUTIVAS -----
 const double fatorAmortizacao = 0.25;
 const double janelaDeAceitacao = 0.288;
-
+void construtivaGulosa(Solucao& s);
 void construtivaAleatoriaGulosa(Solucao&);
+
 void calcularCusto(int& cliente, int& facilidade, int& quantidade, int& custo);
 void criarVetorDeIndex(int vetor[],int& tamanho);
 void eCompativel(Solucao& s, int& cliente, int& facilidade, bool& compativel);
 void montarMatrizSolucao(Solucao& s);
-void construtivaGulosa(Solucao& s);
 //---------------------------------
 
 // ----- FUNÇÕES DE GERAR VIZINHO -----
@@ -69,6 +70,10 @@ void gerarVizinhoChangeSupplier(Solucao& s);
 
 const double b_SS = 0.45;
 void gerarVizinhoSwapSuppliers(Solucao& s);
+
+const double p_Cl = 0.019;
+const double p_Op = 0.160;
+void gerarVizinhoClopenFacilities(Solucao& s);
 //-------------------------------------
 
 // ----- FUNÇÕES DE BUSCA LOCAL -----

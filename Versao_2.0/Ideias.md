@@ -15,3 +15,8 @@
 
 ### gerarVizinhoChangeSupplier():
 - 
+
+
+
+# IDEIAS
+- Considerar um conjunto reduzido que está contido no conjunto do problema. Selecionar algumas facilidades e os clientes que são atingidos por essas facilidades e realizar iterativamente ruídos na solução inicial (Soluções vizinhas).

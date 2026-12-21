@@ -11,8 +11,8 @@
 
 #define BETA 1000
 
-//const char arq[] = "../Instancias/cflp-ci_toy.txt";
-const char arq[] = "../Instancias/wlp01.txt";
+const char arq[] = "../Instancias/cflp-ci_toy.txt";
+//const char arq[] = "../Instancias/wlp01.txt";
 
 int main(){
     //srand(time(NULL));
@@ -26,8 +26,7 @@ int main(){
     construtivaGulosa(s);
     imprimirSolucao(s);
 
-    //grasp(s);
-    buscaLocalChangeSuppliersPM(s);
+    gerarVizinhoSwapSuppliers(s);
     imprimirSolucao(s);
 
     return 0;
@@ -50,6 +49,47 @@ void grasp(Solucao &s){
     }
 
     memcpy(&s, &melhor, sizeof(Solucao));
+}
+
+void gerarVizinhoClopenFacilities(Solucao& s){
+    int f_o, f_c;
+    double sort;
+
+
+    // Verifica se abre, fecha ou ambos
+    do{
+        sort = (rand() % 10000) / 10000.0;
+
+        if(sort < p_Cl){
+            f_o = -1;
+    
+            do{
+                f_c = rand() % num_fac;
+            }while(s.vetorConsumoFac[f_c] == 0);
+    
+        }else if(sort < p_Cl + p_Op){
+            f_c = -1;
+
+            do{
+                f_o = rand() % num_fac;
+            }while(s.vetorConsumoFac[f_o] > 0);
+
+        }else{
+            f_o = rand() % num_fac;
+            f_c = mat_fac_viz[f_o][rand() % vet_aux_fac_viz[f_o]];
+
+            if(s.vetorConsumoFac[f_o] > 0){
+
+                //swap entre f_o e f_c
+                f_o ^= f_c;
+                f_c ^= f_o;
+                f_o ^= f_c;
+            }
+        }
+    }while((f_o != -1 && s.vetorConsumoFac[f_o] > 0) || 
+            (f_c != -1 && s.vetorConsumoFac[f_c] == 0));
+
+    
 }
 
 void buscaLocalChangeSuppliersPM(Solucao& s){
@@ -186,7 +226,6 @@ void gerarVizinhoSwapSuppliers(Solucao& s){
         achou = true;
     }
 }
-
 
 void gerarVizinhoChangeSupplier(Solucao& s){
     int pos;
