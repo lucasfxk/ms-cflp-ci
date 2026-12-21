@@ -648,6 +648,41 @@ void construtivaGulosa(Solucao& s){
     calcular_fo(s);
 }
 
+void BestTransferMiope(Solucao& s, int& cliente, int& pos, int& f_o, int& new_fac){
+    int melhorFac = -1, melhorCusto = INT_MAX;
+    int fac, old_fac;
+    int q, custo;
+    bool compativel;
+
+    old_fac = s.matriz[cliente][pos];
+    q = s.matriz[cliente][pos + 2];
+
+    for(int idx=0; idx < vet_aux_fac_pref[cliente]; idx++){
+        fac = mat_fac_pref[cliente][idx];
+
+        if(vet_capacidade[fac] - s.vetorConsumoFac[fac] >= q
+        && fac != old_fac){
+            if(s.vetorConsumoFac[fac] > 0 || fac == f_o){
+                eCompativel(s, cliente, fac, compativel);
+
+                if(compativel){
+                    new_fac = fac;
+                    return;
+                }
+            }else{
+                custo = vet_custo_fixo[fac] + q * mat_custo[cliente][fac];
+
+                if(custo < melhorCusto){
+                    melhorFac = fac;
+                    melhorCusto = custo;
+                }
+            }
+        }
+    }
+
+    new_fac = melhorFac;
+}
+
 void testar_dados(char* arq){
     FILE* arquivo;
     if(arq == ""){

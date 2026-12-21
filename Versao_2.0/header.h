@@ -44,6 +44,7 @@ void ler_dados();
 void criar_mat_viz();
 void quicksortCentro(int* vetor,int* vetor2,int inicio, int fim);
 void imprimirSolucao(Solucao& s);
+void BestTransferMiope(Solucao& s, int& old_fac, int& q, int& new_fac);
 //----------------------------------
 
 // ----- FUNÇÕES BÁSICAS -----
