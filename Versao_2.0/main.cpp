@@ -18,6 +18,7 @@ int main(){
     //srand(time(NULL));
     ler_dados();
     criar_mat_pref();
+    criar_mat_viz();
     //testar_dados("");
 
     Solucao s,temp;
@@ -53,8 +54,19 @@ void grasp(Solucao &s){
 
 void gerarVizinhoClopenFacilities(Solucao& s){
     int f_o, f_c;
+    int pos, q;
+    int indexcli, cliente;
+    int old_fac, novaFac;
+    bool movimentoValido = false;
     double sort;
+    Solucao temp;
 
+    int vetIndex[num_cli];
+    for(int x=0; x<num_cli; x++) vetIndex[x] = x;
+
+    INICIO_CLOPEN : ;
+
+    memcpy(&temp, &s, sizeof(Solucao));
 
     // Verifica se abre, fecha ou ambos
     do{
@@ -65,20 +77,20 @@ void gerarVizinhoClopenFacilities(Solucao& s){
     
             do{
                 f_c = rand() % num_fac;
-            }while(s.vetorConsumoFac[f_c] == 0);
+            }while(temp.vetorConsumoFac[f_c] == 0);
     
         }else if(sort < p_Cl + p_Op){
             f_c = -1;
 
             do{
                 f_o = rand() % num_fac;
-            }while(s.vetorConsumoFac[f_o] > 0);
+            }while(temp.vetorConsumoFac[f_o] > 0);
 
         }else{
             f_o = rand() % num_fac;
             f_c = mat_fac_viz[f_o][rand() % vet_aux_fac_viz[f_o]];
 
-            if(s.vetorConsumoFac[f_o] > 0){
+            if(temp.vetorConsumoFac[f_o] > 0){
 
                 //swap entre f_o e f_c
                 f_o ^= f_c;
@@ -86,8 +98,44 @@ void gerarVizinhoClopenFacilities(Solucao& s){
                 f_o ^= f_c;
             }
         }
-    }while((f_o != -1 && s.vetorConsumoFac[f_o] > 0) || 
-            (f_c != -1 && s.vetorConsumoFac[f_c] == 0));
+    }while((f_o != -1 && temp.vetorConsumoFac[f_o] > 0) || 
+            (f_c != -1 && temp.vetorConsumoFac[f_c] == 0));
+
+
+    // Fase 1:
+    if(f_c != -1){
+        for(int idx=0; idx < num_cli; idx++){
+            indexcli = (rand() % (num_cli - idx)) + idx;
+            cliente = vetIndex[indexcli];
+            vetIndex[indexcli] = vetIndex[idx];
+            vetIndex[idx] = cliente;
+
+            if(temp.matriz[cliente][0] == f_c){
+                pos = 0;
+            }else if(temp.matriz[cliente][1] == f_c){
+                pos = 1;
+            }else continue;
+
+            old_fac = temp.matriz[cliente][pos];
+            q = temp.matriz[cliente][pos + 2];
+
+            // Procura uma nova facilidade (não encontrou = -1)
+            BestTransferMiope(temp, old_fac, q, novaFac);
+
+            if(novaFac == -1) goto INICIO_CLOPEN;
+
+            // Realiza a transferência
+            removerAbastecimento(temp, cliente, pos);
+            inserirAbastecimento(temp, cliente, novaFac, q);
+            if(temp.matriz[cliente][0] == temp.matriz[cliente][1]){ // Unifica se facilidades forem igual (w1 == w2)
+                temp.matriz[cliente][2] += temp.matriz[cliente][3];
+                temp.matriz[cliente][3] = 0;
+                temp.matriz[cliente][1] = -1;
+            }
+        }
+    }
+    
+
 
     
 }
