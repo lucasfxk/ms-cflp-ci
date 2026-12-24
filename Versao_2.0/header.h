@@ -34,17 +34,17 @@ int mat_fac_viz[MAX_FAC][MAX_FAC]; //Matriz de facilidades vizinhas [Facilidade 
 
 
 // ----- FUNÇÕES DE UTILIDADE -----
-const int lambda = /*8*/100 ;
+const int lambda = 8;
 void criar_mat_pref();
 
-//const int beta = 1 ;
+const double beta_pref = 1.375;
+void ler_dados();
 
 void testar_dados(char* arq);
-void ler_dados();
 void criar_mat_viz();
 void quicksortCentro(int* vetor,int* vetor2,int inicio, int fim);
 void imprimirSolucao(Solucao& s);
-void BestTransferMiope(Solucao& s, int& old_fac, int& q, int& new_fac);
+void BestTransferMiope(Solucao& s, int& cliente, int& pos, int& f_o, int& new_fac);
 //----------------------------------
 
 // ----- FUNÇÕES BÁSICAS -----
@@ -66,6 +66,11 @@ void montarMatrizSolucao(Solucao& s);
 //---------------------------------
 
 // ----- FUNÇÕES DE GERAR VIZINHO -----
+const double p_SS = 0.580;
+const double p_CF = 0.044;
+void gerarVizinho(Solucao& s);
+
+
 void gerarVizinhoMineReduced(Solucao& s, int& tamanho);
 void gerarVizinhoChangeSupplier(Solucao& s);
 
@@ -82,7 +87,14 @@ void buscaLocalChangeSuppliersPM(Solucao& s);
 //-----------------------------------
 
 // ----- HEURÍSTICAS -----
+double tempoLimite;
 void grasp(Solucao& s);
+
+const double Tzero = 16.42;
+const double Tfinal = 0.183;
+const double a = 0.994;
+double SAmax;
+void simulatedAnnealing(Solucao& s);
 //------------------------
 
 

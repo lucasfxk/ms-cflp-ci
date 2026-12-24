@@ -9,10 +9,10 @@
 #define MAX(X,Y) ((X > Y) ? X : Y)
 #define MIN(X,Y) ((X < Y) ? X : Y)
 
-#define BETA 1000
+#define BETA 1
 
-const char arq[] = "../Instancias/cflp-ci_toy.txt";
-//const char arq[] = "../Instancias/wlp01.txt";
+//const char arq[] = "../Instancias/cflp-ci_toy.txt";
+const char arq[] = "../Instancias/wlp02.txt";
 
 int main(){
     //srand(time(NULL));
@@ -20,50 +20,151 @@ int main(){
     criar_mat_pref();
     criar_mat_viz();
     //testar_dados("");
+    tempoLimite = 10 * sqrt(num_fac);
 
     Solucao s,temp;
     int tamanho = num_cli * 25 / 100;
 
-    construtivaGulosa(s);
+    construtivaAleatoriaGulosa(s);
     imprimirSolucao(s);
 
-    gerarVizinhoSwapSuppliers(s);
+    simulatedAnnealing(s);
+    //grasp(s);
     imprimirSolucao(s);
 
     return 0;
 }
 
-void grasp(Solucao &s){
-    int tamanho = num_cli;
+void simulatedAnnealing(Solucao& s){
     Solucao melhor, temp;
+    double T = Tzero, prob;
+    int tamanhoRed = num_cli / 40;
+    int delta;
+    time_t h;
+    SAmax = num_cli * num_fac * 20;
+
+    h = clock();
 
     memcpy(&melhor, &s, sizeof(Solucao));
+    memcpy(&temp, &s, sizeof(Solucao));
 
-    for(int x=0; x < tamanho; x++){
-        construtivaAleatoriaGulosa(temp);
-        buscaLocalChangeSuppliersPM(temp);
+    while((double)(clock() - h) / CLOCKS_PER_SEC * 1.0 < tempoLimite){
+        T = Tzero;
+        while(T > Tfinal && (double)(clock() - h) / CLOCKS_PER_SEC * 1.0 < tempoLimite){
+            printf("---------------------------%f---------------------------\n", T);
+            for(int i=0; i < SAmax; i++){ //Executa SAmax iterações numa mesma temperatura
+                memcpy(&temp, &s, sizeof(Solucao));
 
-        if(temp.fo < melhor.fo){
-            memcpy(&melhor, &temp, sizeof(Solucao));
-            printf("%i\n", melhor.fo);
+                gerarVizinho(temp);
+                delta = temp.fo - s.fo;
+
+                if(delta < 0){
+                    memcpy(&s, &temp, sizeof(Solucao));
+
+                    if(temp.fo < melhor.fo){
+                        memcpy(&melhor, &temp, sizeof(Solucao));
+                        printf("%i\n", melhor.fo);
+                    }
+                }else{
+                    prob = (rand() % 1001) / 1000.0;
+                    if(prob < exp((-delta)/T)){
+                        memcpy(&s, &temp, sizeof(Solucao));
+                    }
+                }
+            }
+
+            T = T * a; // Resfria a uma taxa 'a'
         }
     }
 
     memcpy(&s, &melhor, sizeof(Solucao));
 }
 
+void grasp(Solucao &s){
+    int tamanho = num_cli;
+    Solucao melhor, temp;
+    time_t h;
+
+    h = clock();
+
+    memcpy(&melhor, &s, sizeof(Solucao));
+
+    while((double)(clock() - h) / CLOCKS_PER_SEC * 1.0 < tempoLimite){
+        construtivaAleatoriaGulosa(temp);
+        buscaLocalChangeSuppliersPM(temp);
+        printf("%i\n", temp.fo);
+
+        if(temp.fo < melhor.fo){
+            memcpy(&melhor, &temp, sizeof(Solucao));
+            printf("%i\n", melhor.fo);
+        }
+    }
+    /*for(int x=0; x < tamanho; x++){
+        construtivaAleatoriaGulosa(temp);
+        buscaLocalChangeSuppliersPM(temp);
+        printf("%i\n", temp.fo);
+
+        if(temp.fo < melhor.fo){
+            memcpy(&melhor, &temp, sizeof(Solucao));
+            printf("%i\n", melhor.fo);
+        }
+    }*/
+
+    memcpy(&s, &melhor, sizeof(Solucao));
+}
+
+void buscaLocalChangeSuppliersPM(Solucao& s){
+    int tamanho = num_cli * num_fac * 10;
+    int tamanhoRed = num_cli / 40;
+    Solucao melhor,temp;
+
+    memcpy(&melhor, &s, sizeof(Solucao));
+
+    INICIO:
+
+    for(int x=0; x < tamanho; x++){
+        memcpy(&temp, &melhor, sizeof(Solucao));
+
+        /*gerarVizinhoChangeSupplier(temp);
+        gerarVizinhoSwapSuppliers(temp);*/
+        gerarVizinho(temp);
+        gerarVizinhoMineReduced(temp, tamanhoRed);
+
+        if(temp.fo < melhor.fo){
+            memcpy(&melhor, &temp, sizeof(Solucao));
+            goto INICIO;
+        }
+    }
+
+    memcpy(&s, &melhor, sizeof(Solucao));
+}
+
+void gerarVizinho(Solucao& s){
+    double sorteio = rand() / (RAND_MAX + 1.0);  // [0, 1)
+
+    if(sorteio < p_SS){
+        gerarVizinhoSwapSuppliers(s);
+    }else if(sorteio < p_SS + p_CF){
+        gerarVizinhoClopenFacilities(s);
+    }else{
+        gerarVizinhoChangeSupplier(s);
+    }
+}
+
 void gerarVizinhoClopenFacilities(Solucao& s){
     int f_o, f_c;
-    int pos, q;
+    int pos, q, fac;
     int indexcli, cliente;
     int old_fac, novaFac;
-    bool movimentoValido = false;
+    bool compativel = false;
     double sort;
     Solucao temp;
 
     int vetIndex[num_cli];
     for(int x=0; x<num_cli; x++) vetIndex[x] = x;
 
+
+    // Início:
     INICIO_CLOPEN : ;
 
     memcpy(&temp, &s, sizeof(Solucao));
@@ -120,7 +221,7 @@ void gerarVizinhoClopenFacilities(Solucao& s){
             q = temp.matriz[cliente][pos + 2];
 
             // Procura uma nova facilidade (não encontrou = -1)
-            BestTransferMiope(temp, old_fac, q, novaFac);
+            BestTransferMiope(temp, cliente, pos, f_o, novaFac);
 
             if(novaFac == -1) goto INICIO_CLOPEN;
 
@@ -135,34 +236,73 @@ void gerarVizinhoClopenFacilities(Solucao& s){
         }
     }
     
+    // Fase 2:
+    if(f_o != -1){
 
+        for(int idx=0; idx < vet_aux_cli_pref[f_o]; idx++){
+            cliente = mat_cli_pref[f_o][idx];
+            fac = 0;
 
-    
-}
+            // Verifica Facilidade 2
+            if(temp.matriz[cliente][1] != -1){
+                pos = 1;
+                old_fac = temp.matriz[cliente][pos];
+                q = temp.matriz[cliente][pos + 2];
 
-void buscaLocalChangeSuppliersPM(Solucao& s){
-    int tamanho = num_cli * num_fac * 10;
-    int tamanhoRed = num_cli / 20;
-    Solucao melhor,temp;
+                if(vet_capacidade[f_o] - temp.vetorConsumoFac[f_o] >= q){
+                    if(mat_custo[cliente][f_o] < mat_custo[cliente][old_fac]
+                    || temp.vetorConsumoFac[old_fac] == q){
 
-    memcpy(&melhor, &s, sizeof(Solucao));
+                        eCompativel(temp, cliente, f_o, compativel);
+                        if(!compativel) continue;
 
-    INICIO:
+                        if(mat_custo[cliente][temp.matriz[cliente][0]] > mat_custo[cliente][f_o]){
+                            fac = 1;
+                        }else{
+                            fac = 0;
+                        }
 
-    for(int x=0; x < tamanho; x++){
-        memcpy(&temp, &melhor, sizeof(Solucao));
+                        removerAbastecimento(temp, cliente, pos);
+                        inserirAbastecimento(temp, cliente, f_o, q);
+                        if(temp.matriz[cliente][0] == temp.matriz[cliente][1]){ // Unifica se facilidades forem igual (w1 == w2)
+                            temp.matriz[cliente][2] += temp.matriz[cliente][3];
+                            temp.matriz[cliente][3] = 0;
+                            temp.matriz[cliente][1] = -1;
+                        }
+                    }
+                }
+            }
+            
 
-        gerarVizinhoChangeSupplier(temp);
-        gerarVizinhoSwapSuppliers(temp);
-        gerarVizinhoMineReduced(temp, tamanhoRed);
+            old_fac = temp.matriz[cliente][fac];
+            q = temp.matriz[cliente][fac + 2];
 
-        if(temp.fo < melhor.fo){
-            memcpy(&melhor, &temp, sizeof(Solucao));
-            goto INICIO;
+            if(vet_capacidade[f_o] - temp.vetorConsumoFac[f_o] >= q){
+                if(mat_custo[cliente][f_o] < mat_custo[cliente][old_fac]
+                || temp.vetorConsumoFac[old_fac] == q){
+
+                    eCompativel(temp, cliente, f_o, compativel);
+                    if(!compativel) continue;
+
+                    removerAbastecimento(temp, cliente, fac);
+                    inserirAbastecimento(temp, cliente, f_o, q);
+                    if(temp.matriz[cliente][0] == temp.matriz[cliente][1]){ // Unifica se facilidades forem igual (w1 == w2)
+                        temp.matriz[cliente][2] += temp.matriz[cliente][3];
+                        temp.matriz[cliente][3] = 0;
+                        temp.matriz[cliente][1] = -1;
+                    }
+                }
+            }
+
+            // Se encheu interrompe a busca
+            if(temp.vetorConsumoFac[f_o] >= vet_capacidade[f_o]) break;
         }
+
+        // Verifica Viabilidade
+        if(temp.vetorConsumoFac[f_o] == 0) goto INICIO_CLOPEN;
     }
 
-    memcpy(&s, &melhor, sizeof(Solucao));
+    memcpy(&s, &temp, sizeof(Solucao));
 }
 
 void gerarVizinhoSwapSuppliers(Solucao& s){
@@ -854,7 +994,7 @@ void ler_dados(){
     }
     fclose(arquivo);
 
-    num_pref = BETA * ((int)sqrt(num_fac));
+    num_pref = (int)(beta_pref * (int)sqrt((double)num_fac));
 }
 
 void criar_mat_pref(){
@@ -886,7 +1026,17 @@ void criar_mat_pref(){
                 break;
             }
         }
-        
+    }
+
+    // Ordena os clientes de mat_cli_pref
+    for(int f=0; f<num_fac; f++){
+        int custos[MAX_CLI];
+
+        for(int i=0; i<vet_aux_cli_pref[f]; i++){
+            custos[i] = mat_custo[mat_cli_pref[f][i]][f];
+        }
+
+        quicksortCentro(custos, mat_cli_pref[f], 0, vet_aux_cli_pref[f]-1);
     }
 }
 
@@ -921,19 +1071,19 @@ void criar_mat_viz(){
 
 void quicksortCentro(int* vetor,int* vetor2,int inicio, int fim){
     if(fim-inicio>=1){
-        int l=inicio, r=fim, pivo=(inicio+fim)/2, aux=0;
+        int l=inicio, r=fim, pivo=vetor[inicio + (fim - inicio) / 2], aux=0;
 
         /*Posiciona os valores menores que o pivo � sua esquerda e,
         � sua direita, os valores maiores*/
         while(l <= r){
 
             //Encontra um valor menor que o piv� no vetor � direita
-            while(vetor[l] < vetor[pivo]){
+            while(vetor[l] < pivo){
                 l++;
             }
 
             //Encontra um valor maior que o piv� no vetor � esquerda
-            while(vetor[r] > vetor[pivo]){
+            while(vetor[r] > pivo){
                 r--;
             }
 
